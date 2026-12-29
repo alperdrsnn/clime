@@ -39,7 +39,7 @@ func AutoComplete(config AutoCompleteConfig) (string, error) {
 	prompt := buildAutoCompletePrompt(config)
 	fmt.Print(prompt)
 
-	input, err := readLineWithAutoComplete(config)
+	input, err := readLineWithAutoComplete(config, prompt)
 	if err != nil {
 		return "", err
 	}
@@ -68,7 +68,7 @@ func AutoComplete(config AutoCompleteConfig) (string, error) {
 }
 
 // readLineWithAutoComplete reads input with autocomplete functionality
-func readLineWithAutoComplete(config AutoCompleteConfig) (string, error) {
+func readLineWithAutoComplete(config AutoCompleteConfig, prompt string) (string, error) {
 	if !term.IsTerminal(int(os.Stdin.Fd())) {
 		return readLine()
 	}
@@ -95,7 +95,7 @@ func readLineWithAutoComplete(config AutoCompleteConfig) (string, error) {
 			if selectedSuggestion >= len(suggestions) {
 				selectedSuggestion = 0
 			}
-			showSuggestions(suggestions, selectedSuggestion, input.String())
+			showSuggestions(suggestions, selectedSuggestion, prompt+input.String())
 			showingSuggestions = true
 		}
 	}
@@ -113,7 +113,7 @@ func readLineWithAutoComplete(config AutoCompleteConfig) (string, error) {
 				if showingSuggestions {
 					clearAutoCompleteSuggestions(len(suggestions))
 				}
-				fmt.Println()
+				fmt.Print("\r\n")
 				return input.String(), nil
 
 			case 127, 8:
@@ -163,7 +163,7 @@ func readLineWithAutoComplete(config AutoCompleteConfig) (string, error) {
 						selectedSuggestion = len(suggestions) - 1
 					}
 					clearAutoCompleteSuggestions(len(suggestions))
-					showSuggestions(suggestions, selectedSuggestion, input.String())
+					showSuggestions(suggestions, selectedSuggestion, prompt+input.String())
 				}
 			case 66:
 				if showingSuggestions && len(suggestions) > 0 {
@@ -173,7 +173,7 @@ func readLineWithAutoComplete(config AutoCompleteConfig) (string, error) {
 						selectedSuggestion = 0
 					}
 					clearAutoCompleteSuggestions(len(suggestions))
-					showSuggestions(suggestions, selectedSuggestion, input.String())
+					showSuggestions(suggestions, selectedSuggestion, prompt+input.String())
 				}
 			}
 		}
@@ -263,36 +263,28 @@ func fuzzyMatchScore(input, option string) int {
 }
 
 // displayAutoCompleteSuggestions displays autocomplete suggestions
-func showSuggestions(suggestions []AutoCompleteResult, selected int, currentInput string) {
-	fmt.Print("\n")
-	
+func showSuggestions(suggestions []AutoCompleteResult, selected int, inputLine string) {
 	for i, suggestion := range suggestions {
 		if i == selected {
-			fmt.Printf("  %s %s\n", Success.Sprint("→"), BoldColor.Sprint(suggestion.Value))
+			fmt.Printf("\r\n  %s %s", Success.Sprint("→"), BoldColor.Sprint(suggestion.Value))
 		} else {
-			fmt.Printf("    %s\n", DimColor.Sprint(suggestion.Value))
+			fmt.Printf("\r\n    %s", DimColor.Sprint(suggestion.Value))
 		}
 	}
-	
-	fmt.Printf("\033[%dA", len(suggestions)+1)
-	fmt.Print("\033[999C")
+
+	// Reprint the input at column zero to restore the cursor after the typed text.
+	fmt.Printf("\033[%dA\r%s", len(suggestions), inputLine)
 }
 
-// clearAutoCompleteSuggestions clears autocomplete suggestions
+// clearAutoCompleteSuggestions clears rows below the input without changing its column.
 func clearAutoCompleteSuggestions(lines int) {
 	if lines <= 0 {
 		return
 	}
-	
-	fmt.Print("\n")
 	for i := 0; i < lines; i++ {
-		fmt.Print("\033[2K")
-		if i < lines-1 {
-			fmt.Print("\033[B")
-		}
+		fmt.Print("\033[B\033[2K")
 	}
-	fmt.Printf("\033[%dA", lines+1)
-	fmt.Print("\033[999C")
+	MoveCursorUp(lines)
 }
 
 // buildAutoCompletePrompt builds the autocomplete prompt
