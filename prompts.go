@@ -161,13 +161,13 @@ func selectInteractive(config SelectConfig) (int, error) {
 	HideCursor()
 	defer ShowCursor()
 
-	displaySelectOptions(config, currentSelection)
-
 	oldState, err := term.MakeRaw(int(os.Stdin.Fd()))
 	if err != nil {
 		return selectFallback(config)
 	}
 	defer term.Restore(int(os.Stdin.Fd()), oldState)
+
+	displaySelectOptions(config, currentSelection)
 
 	for {
 		b := make([]byte, 4)
@@ -180,8 +180,8 @@ func selectInteractive(config SelectConfig) (int, error) {
 			switch b[0] {
 			case 13:
 				clearSelectDisplay(len(config.Options) + 2)
-				fmt.Printf("%s %s\n", Info.Sprint("?"), config.Label)
-				fmt.Printf("  %s %s\n", Success.Sprint("✓"), config.Options[currentSelection])
+				fmt.Printf("%s %s\r\n", Info.Sprint("?"), config.Label)
+				fmt.Printf("  %s %s\r\n", Success.Sprint("✓"), config.Options[currentSelection])
 				return currentSelection, nil
 				
 			case 27:
@@ -250,24 +250,20 @@ func selectFallback(config SelectConfig) (int, error) {
 }
 
 func displaySelectOptions(config SelectConfig, currentSelection int) {
-	fmt.Printf("%s %s\n", Info.Sprint("?"), config.Label)
-	fmt.Printf("%s\n", Muted.Sprint("(↑/↓ navigate, Enter select, Esc cancel)"))
+	fmt.Printf("%s %s\r\n", Info.Sprint("?"), config.Label)
+	fmt.Printf("%s\r\n", Muted.Sprint("(↑/↓ navigate, Enter select, Esc cancel)"))
 	
 	for i, option := range config.Options {
 		if i == currentSelection {
-			fmt.Printf("  %s %s\n", Success.Sprint("→"), BoldColor.Sprint(option))
+			fmt.Printf("  %s %s\r\n", Success.Sprint("→"), BoldColor.Sprint(option))
 		} else {
-			fmt.Printf("    %s\n", option)
+			fmt.Printf("    %s\r\n", option)
 		}
 	}
 }
 
 func refreshSelectDisplay(config SelectConfig, currentSelection int) {
-	lines := len(config.Options) + 2
-	for i := 0; i < lines; i++ {
-		fmt.Print("\033[A")
-	}
-	fmt.Print("\033[J")
+	clearSelectDisplay(len(config.Options) + 2)
 	displaySelectOptions(config, currentSelection)
 }
 
@@ -275,7 +271,7 @@ func clearSelectDisplay(lines int) {
 	for i := 0; i < lines; i++ {
 		fmt.Print("\033[A")
 	}
-	fmt.Print("\033[J")
+	fmt.Print("\r\033[J")
 }
 
 // MultiSelect shows a multi-selection prompt with arrow key navigation
@@ -298,13 +294,13 @@ func multiSelectInteractive(config SelectConfig) ([]int, error) {
 	HideCursor()
 	defer ShowCursor()
 
-	displayMultiSelectOptions(config, currentSelection, selected)
-
 	oldState, err := term.MakeRaw(int(os.Stdin.Fd()))
 	if err != nil {
 		return multiSelectFallback(config)
 	}
 	defer term.Restore(int(os.Stdin.Fd()), oldState)
+
+	displayMultiSelectOptions(config, currentSelection, selected)
 
 	for {
 		b := make([]byte, 4)
@@ -324,11 +320,11 @@ func multiSelectInteractive(config SelectConfig) ([]int, error) {
 					}
 				}
 				
-				fmt.Printf("%s %s\n", Info.Sprint("?"), config.Label)
+				fmt.Printf("%s %s\r\n", Info.Sprint("?"), config.Label)
 				if len(result) > 0 {
-					fmt.Printf("  %s Selected %d option(s)\n", Success.Sprint("→"), len(result))
+					fmt.Printf("  %s Selected %d option(s)\r\n", Success.Sprint("→"), len(result))
 				} else {
-					fmt.Printf("  %s No options selected\n", Warning.Sprint("→"))
+					fmt.Printf("  %s No options selected\r\n", Warning.Sprint("→"))
 				}
 				return result, nil
 				
@@ -421,8 +417,8 @@ func multiSelectFallback(config SelectConfig) ([]int, error) {
 }
 
 func displayMultiSelectOptions(config SelectConfig, currentSelection int, selected map[int]bool) {
-	fmt.Printf("%s %s\n", Info.Sprint("?"), config.Label)
-	fmt.Printf("%s\n", Muted.Sprint("(↑/↓ navigate, Space select, Enter confirm, Esc cancel)"))
+	fmt.Printf("%s %s\r\n", Info.Sprint("?"), config.Label)
+	fmt.Printf("%s\r\n", Muted.Sprint("(↑/↓ navigate, Space select, Enter confirm, Esc cancel)"))
 	
 	for i, option := range config.Options {
 		marker := "○"
@@ -431,23 +427,22 @@ func displayMultiSelectOptions(config SelectConfig, currentSelection int, select
 		}
 		
 		if i == currentSelection {
-			fmt.Printf("  %s %s %s\n", Success.Sprint("→"), marker, BoldColor.Sprint(option))
+			fmt.Printf("  %s %s %s\r\n", Success.Sprint("→"), marker, BoldColor.Sprint(option))
 		} else {
-			fmt.Printf("    %s %s\n", marker, option)
+			fmt.Printf("    %s %s\r\n", marker, option)
 		}
 	}
 }
 
 func refreshMultiSelectDisplay(config SelectConfig, currentSelection int, selected map[int]bool) {
-	fmt.Printf("\033[%dA", len(config.Options)+2)
-	fmt.Print("\033[J")
+	clearMultiSelectDisplay(len(config.Options) + 2)
 	displayMultiSelectOptions(config, currentSelection, selected)
 }
 
 // clearMultiSelectDisplay clears the multi-selection display
 func clearMultiSelectDisplay(lines int) {
 	fmt.Printf("\033[%dA", lines)
-	fmt.Print("\033[J")
+	fmt.Print("\r\033[J")
 }
 
 // Ask prompts for a simple text input
